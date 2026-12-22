@@ -1,1 +1,1 @@
-{"parent":"block/cube_all","textures":{"all":"minskflat:block/agency"}}
+{"parent": "minecraft:block/cube_all", "textures": {"all": "minskflat:block/agency"}}
