@@ -12,7 +12,11 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -115,7 +119,10 @@ public class Apps {
                     String cost = app.equals("taxi") ? fare(dist) + " руб." : dist + " м";
                     b.add(new String[]{PLACES[i].name() + " — " + cost, app + ":" + i});
                 }
-                if (app.equals("nav")) b.add(new String[]{"Выключить навигатор", "nav:off"});
+                if (app.equals("nav")) {
+                    if (d.contains("rx") && !d.getBoolean("owner")) b.add(new String[]{"Съёмная квартира", "nav:home"});
+                    b.add(new String[]{"Выключить навигатор", "nav:off"});
+                }
             }
             case "bills" -> {
                 ListTag bills = d.getList("bills", Tag.TAG_COMPOUND);
@@ -203,7 +210,7 @@ public class Apps {
                 open(p, "bills");
             }
             case "nav" -> {
-                d.putInt("nav", arg.equals("off") ? 0 : index(arg) + 1);
+                d.putInt("nav", arg.equals("off") ? 0 : arg.equals("home") ? 100 : index(arg) + 1);
                 if (arg.equals("off")) p.displayClientMessage(Component.literal("Навигатор выключен"), true);
                 open(p, "phone");
             }
@@ -357,6 +364,8 @@ public class Apps {
             d.putInt("courierTime", time - 1);
             if (time == 1) Game.say(p, "§cЗаказ остыл, клиент отказался.");
             p.displayClientMessage(Component.literal("Доставка " + arrow(p, x, z) + " | " + time + " с"), true);
+        } else if (d.getInt("nav") == 100) {
+            p.displayClientMessage(Component.literal("Домой " + arrow(p, d.getInt("rx"), d.getInt("rz"))), true);
         } else if (d.getInt("nav") > 0) {
             int i = d.getInt("nav") - 1;
             BlockPos to = pos(d, i);
@@ -372,33 +381,39 @@ public class Apps {
         if (!pay(p, PRICES[i])) return;
         d.putBoolean("owner", true);
         d.putInt("credits", 6);
-        build(p);
+        if (build(p) == null) Game.say(p, "§7Рядом нет места для постройки, но ключи ваши.");
         Game.give(p, "keys", 1);
         p.connection.send(new ClientboundSetTitlesAnimationPacket(10, 90, 20));
         p.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal("вы сделали невозможное")));
         p.connection.send(new ClientboundSetTitleTextPacket(Component.literal("§6Поздравляем!")));
     }
 
-    /** Однушка рядом с игроком, только если есть пустое место. */
-    static void build(ServerPlayer p) {
+    /** Однушка с дверью и кроватью на свободном месте рядом. null, если места нет. */
+    static BlockPos build(ServerPlayer p) {
         var level = p.serverLevel();
-        for (Direction dir : Direction.Plane.HORIZONTAL) {
-            BlockPos c = p.blockPosition().relative(dir, 5);
-            if (!BlockPos.betweenClosedStream(c.offset(-2, 0, -2), c.offset(2, 4, 2))
-                    .allMatch(q -> level.getBlockState(q).canBeReplaced())) continue;
-            for (int x = -2; x <= 2; x++)
-                for (int z = -2; z <= 2; z++)
-                    for (int y = -1; y <= 3; y++) {
-                        boolean wall = Math.abs(x) == 2 || Math.abs(z) == 2;
-                        boolean doorway = x == 0 && z == 2 && (y == 0 || y == 1);
-                        Block b = y == -1 || y == 3 ? Blocks.SMOOTH_STONE : !wall || doorway ? Blocks.AIR
-                                : y == 1 && (x == 0 || z == 0) ? Blocks.GLASS : Blocks.LIGHT_GRAY_CONCRETE;
-                        level.setBlock(c.offset(x, y, z), b.defaultBlockState(), 3);
-                    }
-            level.setBlockAndUpdate(c.offset(1, 0, -1), Blocks.CHEST.defaultBlockState());
-            level.setBlockAndUpdate(c.offset(-1, 0, -1), Blocks.GLOWSTONE.defaultBlockState());
-            return;
-        }
-        Game.say(p, "§7Рядом нет свободного места для постройки, но ключи ваши.");
+        for (int dist = 5; dist <= 20; dist += 3)
+            for (Direction dir : Direction.Plane.HORIZONTAL) {
+                BlockPos c = p.blockPosition().relative(dir, dist);
+                if (!BlockPos.betweenClosedStream(c.offset(-2, 0, -2), c.offset(2, 3, 3))
+                        .allMatch(q -> level.getBlockState(q).canBeReplaced())) continue;
+                for (int x = -2; x <= 2; x++)
+                    for (int z = -2; z <= 2; z++)
+                        for (int y = -1; y <= 3; y++) {
+                            boolean wall = Math.abs(x) == 2 || Math.abs(z) == 2;
+                            Block b = y == -1 || y == 3 ? Blocks.SMOOTH_STONE : !wall ? Blocks.AIR
+                                    : y == 1 && (x == 0 || z == 0) ? Blocks.GLASS : Blocks.LIGHT_GRAY_CONCRETE;
+                            level.setBlock(c.offset(x, y, z), b.defaultBlockState(), 3);
+                        }
+                var door = Blocks.SPRUCE_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.NORTH);
+                level.setBlock(c.offset(0, 0, 2), door, 18);
+                level.setBlock(c.offset(0, 1, 2), door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER), 18);
+                var bed = Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.NORTH);
+                level.setBlock(c.offset(-1, 0, 0), bed, 18);
+                level.setBlock(c.offset(-1, 0, -1), bed.setValue(BedBlock.PART, BedPart.HEAD), 18);
+                level.setBlockAndUpdate(c.offset(1, 0, -1), Blocks.CHEST.defaultBlockState());
+                level.setBlockAndUpdate(c.offset(0, 3, 0), Blocks.GLOWSTONE.defaultBlockState());
+                return c;
+            }
+        return null;
     }
 }

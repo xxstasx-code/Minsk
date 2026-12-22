@@ -58,7 +58,7 @@ public class Game {
     public void login(PlayerEvent.PlayerLoggedInEvent e) {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
         CompoundTag d = data(p);
-        if (d.getBoolean("started2")) return;
+        if (d.getBoolean("started2")) { rentRoom(p, d); return; }
         d.putBoolean("started2", true);
         // Точка спавна мира = Октябрьская площадь, от неё считаются все адреса
         BlockPos spawn = p.serverLevel().getSharedSpawnPos();
@@ -71,6 +71,22 @@ public class Game {
         give(p, "agency", 1);
         give(p, "stove", 1);
         say(p, "§6Цель: купить квартиру в Минске. Всё нужное есть в телефоне.");
+        rentRoom(p, d);
+    }
+
+    /** Съёмная квартира появляется один раз, пока нет своей. */
+    private void rentRoom(ServerPlayer p, CompoundTag d) {
+        if (d.getBoolean("rented") || d.getBoolean("owner")) return;
+        d.putBoolean("rented", true);
+        BlockPos room = Apps.build(p);
+        if (room != null) {
+            d.putInt("rx", room.getX());
+            d.putInt("rz", room.getZ());
+            say(p, "§eРядом ваша съёмная квартира. Хозяйка берёт 20 руб. в день.");
+        } else {
+            give(p, "minecraft:red_bed", 1);
+            say(p, "§eДля комнаты не нашлось места, вот кровать. Аренда 20 руб. в день.");
+        }
     }
 
     @SubscribeEvent
@@ -131,6 +147,13 @@ public class Game {
             say(p, "§cВчера вы ели меньше трёх раз. Сил поубавилось.");
         }
         d.putInt("meals", 0);
+        if (!d.getBoolean("owner")) {
+            int rent = Math.min(20, d.getInt("money"));
+            d.putInt("money", d.getInt("money") - rent);
+            if (rent < 20) add(d, "fatigue", 15);
+            say(p, rent == 20 ? "§cХозяйка забрала 20 руб. за квартиру."
+                    : "§cХозяйка забрала " + rent + " руб. и долго ругалась. Вы устали.");
+        }
         d.putDouble("debt", Math.min(1e9, d.getDouble("debt") * 1.153));
         d.putDouble("deposit", Math.min(1e9, d.getDouble("deposit") * 1.09));
 
