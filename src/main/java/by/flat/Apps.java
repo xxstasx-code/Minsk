@@ -55,6 +55,9 @@ public class Apps {
         CompoundTag t = new CompoundTag();
         t.putString("type", "menu");
         t.putString("title", title);
+        long time = (p.level().getDayTime() + 6000) % 24000;
+        t.putString("time", String.format("%02d:%02d", time / 1000, time % 1000 * 60 / 1000));
+        t.putLong("day", p.level().getDayTime() / 24000 + 1);
         ListTag l = new ListTag();
         for (String s : lines) l.add(StringTag.valueOf(s));
         t.put("lines", l);
@@ -106,7 +109,7 @@ public class Apps {
             }
             case "food" -> {
                 for (var item : SHOP.entrySet())
-                    b.add(new String[]{NAMES.get(item.getKey()) + " " + item.getValue(), "buy:" + item.getKey()});
+                    b.add(new String[]{NAMES.get(item.getKey()) + " — " + item.getValue() + " руб.", "buy:" + item.getKey()});
             }
             case "work" -> {
                 lines.add("Усталость: " + d.getInt("fatigue") + "/100");

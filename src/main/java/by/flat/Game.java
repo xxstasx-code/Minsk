@@ -30,7 +30,13 @@ public class Game {
         return d;
     }
 
-    static void say(ServerPlayer p, String s) { p.sendSystemMessage(Component.literal(s)); }
+    static void say(ServerPlayer p, String s) {
+        p.sendSystemMessage(Component.literal(s));
+        CompoundTag t = new CompoundTag();
+        t.putString("type", "note");
+        t.putString("text", s);
+        PacketDistributor.sendToPlayer(p, new MinskFlat.ToClient(t));
+    }
 
     static void add(CompoundTag d, String key, int delta) {
         d.putInt(key, Math.max(0, Math.min(100, d.getInt(key) + delta)));
