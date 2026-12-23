@@ -173,13 +173,13 @@ public class Client {
                 if (in(mx, my, ix - 2, iy - 2, 36, 36)) round(g, ix - 2, iy - 2, 36, 36, 0x66FFFFFF);
                 g.blit(RenderType::guiTextured, ResourceLocation.fromNamespaceAndPath("minskflat", "textures/gui/app_" + app + ".png"),
                         ix, iy, 0, 0, 32, 32, 32, 32);
-                String name = new String[]{"Банк", "Еда", "Работа", "Карты", "Такси", "ЖКХ"}[i % 6];
+                String name = new String[]{"Банк", "Еда", "Работа", "Карты", "Такси", "ЖКХ", "Казино"}[i % 7];
                 g.drawCenteredString(font, name, ix + 16, iy + 36, 0xFFFFFF);
             }
         }
 
-        private int iconX(int i) { return x + 17 + (i % 3) * 55; }
-        private int iconY(int i) { return y + 82 + (i / 3) * 52; }
+        private int iconX(int i) { return x + 9 + (i % 4) * 42; }
+        private int iconY(int i) { return y + 82 + (i / 4) * 52; }
 
         private void renderApp(GuiGraphics g, int mx, int my, ListTag lines) {
             g.drawString(font, title.copy().withStyle(ChatFormatting.BOLD), x + 10, y + 24, 0xFF111111, false);

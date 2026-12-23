@@ -177,6 +177,9 @@ public class Game {
             say(p, "§eПришла квитанция ЖКХ. Оплатите в телефоне за 3 дня.");
         }
         d.put("bills", bills);
+        if (day % 4 == 2) Apps.menu(p, "Реклама",
+                java.util.List.of("КАЗИНО «ЗОЛОТАЯ БУЛЬБА»", "Квартира за один вечер!*", "*Почти никогда. Казино всегда в плюсе."),
+                Apps.buttons("Перейти в казино", "app:casino", "Не интересно", "app:phone"));
     }
 
     @SubscribeEvent

@@ -97,7 +97,7 @@ public class Apps {
                 long t = (p.level().getDayTime() + 6000) % 24000;
                 lines.add(String.format("Время %02d:%02d, день %d", t / 1000, t % 1000 * 60 / 1000, p.level().getDayTime() / 24000 + 1));
                 b = buttons("Банк", "app:bank", "Доставка еды", "app:food", "Работа бай", "app:work",
-                        "Навигатор", "app:nav", "Такси", "app:taxi", "Квитанции ЖКХ", "app:bills");
+                        "Навигатор", "app:nav", "Такси", "app:taxi", "Квитанции ЖКХ", "app:bills", "Казино", "app:casino");
                 menu(p, "Телефон", lines, b);
                 return;
             }
@@ -113,7 +113,7 @@ public class Apps {
             }
             case "work" -> {
                 lines.add("Усталость: " + d.getInt("fatigue") + "/100");
-                b = buttons("Курьер", "job:courier", "Макдональдс", "job:mcd", "Продавец в Евроопте", "job:shop");
+                b = buttons("Курьер", "job:courier", "Макдональдс", "job:mcd", "Продавец в Евроопте", "job:shop", "Таксист", "job:taxi");
             }
             case "nav", "taxi" -> {
                 for (int i = 0; i < PLACES.length; i++) {
@@ -151,11 +151,16 @@ public class Apps {
                     for (int i = 0; i < FLATS.length; i++) b.add(new String[]{FLATS[i] + " — " + PRICES[i], "flat:" + i});
                 }
             }
+            case "casino" -> {
+                lines.add("Выигрыши случайны. В среднем казино забирает больше, чем отдаёт.");
+                b = buttons("Слоты — ставка 10", "slot:10", "Слоты — ставка 100", "slot:100",
+                        "Чёт — ставка 50", "bet:even", "Нечет — ставка 50", "bet:odd", "Зеро — ставка 10", "bet:zero");
+            }
             default -> { return; }
         }
         if (!app.equals("stove") && !app.equals("agency")) b.add(new String[]{"‹ Назад", "app:phone"});
         String title = Map.of("bank", "Банк", "food", "Доставка еды", "work", "Работа бай", "nav", "Навигатор",
-                "taxi", "Такси", "bills", "ЖКХ", "stove", "Кухонная плита", "agency", "Агентство недвижимости").get(app);
+                "taxi", "Такси", "bills", "ЖКХ", "stove", "Кухонная плита", "agency", "Агентство недвижимости", "casino", "Казино").get(app);
         menu(p, title, lines, b);
     }
 
@@ -232,8 +237,39 @@ public class Apps {
             case "mcd" -> burger(p, arg);
             case "sum" -> cashier(p, arg);
             case "flat" -> buyFlat(p, index(arg));
+            case "slot" -> slots(p, arg.equals("100") ? 100 : 10);
+            case "bet" -> roulette(p, arg);
             default -> {}
         }
+    }
+
+    // ---------- Казино ----------
+    static void slots(ServerPlayer p, int bet) {
+        if (!pay(p, bet)) return;
+        String[] icons = {"ВИШНЯ", "БУЛЬБА", "СЫРОК", "КЛЮЧ"};
+        var r = p.getRandom();
+        int a = r.nextInt(4), b = r.nextInt(4), c = r.nextInt(4);
+        int win = a == b && b == c ? bet * 10 : a == b || b == c || a == c ? bet / 2 : 0;
+        casinoResult(p, icons[a] + " | " + icons[b] + " | " + icons[c], bet, win);
+    }
+
+    static void roulette(ServerPlayer p, String choice) {
+        int bet = choice.equals("zero") ? 10 : 50;
+        if (!pay(p, bet)) return;
+        int n = p.getRandom().nextInt(37);
+        boolean hit = switch (choice) {
+            case "zero" -> n == 0;
+            case "even" -> n != 0 && n % 2 == 0;
+            default -> n % 2 == 1;
+        };
+        casinoResult(p, "Выпало " + n, bet, hit ? bet * (choice.equals("zero") ? 30 : 2) : 0);
+    }
+
+    static void casinoResult(ServerPlayer p, String roll, int bet, int win) {
+        CompoundTag d = Game.data(p);
+        d.putInt("money", money(d) + win);
+        open(p, "casino");
+        Game.say(p, roll + (win > 0 ? " — вернулось " + win + " руб." : " — проигрыш " + bet + " руб."));
     }
 
     static int index(String s) {
@@ -268,9 +304,13 @@ public class Apps {
     static void startJob(ServerPlayer p, String job) {
         CompoundTag d = Game.data(p);
         if (d.getInt("fatigue") >= 90) { Game.say(p, "§cВы слишком устали. Поспите или выпейте кофе."); return; }
-        if (d.getInt("courierTime") > 0) { Game.say(p, "§cСначала закончите доставку."); return; }
+        if (d.getInt("courierTime") > 0 || d.getInt("taxiStage") > 0) { Game.say(p, "§cСначала закончите текущий заказ."); return; }
         var r = p.getRandom();
         switch (job) {
+            case "taxi" -> {
+                City.startTaxi(p);
+                menu(p, "Таксист", List.of("Пассажир ждёт. Закройте телефон и езжайте по стрелке."), buttons("‹ Назад", "app:work"));
+            }
             case "courier" -> {
                 double angle = r.nextDouble() * Math.PI * 2;
                 int dist = 80 + r.nextInt(121);
@@ -367,6 +407,8 @@ public class Apps {
             d.putInt("courierTime", time - 1);
             if (time == 1) Game.say(p, "§cЗаказ остыл, клиент отказался.");
             p.displayClientMessage(Component.literal("Доставка " + arrow(p, x, z) + " | " + time + " с"), true);
+        } else if (d.getInt("taxiStage") > 0) {
+            return;
         } else if (d.getInt("nav") == 100) {
             p.displayClientMessage(Component.literal("Домой " + arrow(p, d.getInt("rx"), d.getInt("rz"))), true);
         } else if (d.getInt("nav") > 0) {

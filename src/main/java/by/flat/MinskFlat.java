@@ -32,6 +32,7 @@ public class MinskFlat {
 
     static final DeferredBlock<AppBlock> AGENCY = block("agency", "agency");
     static final DeferredBlock<AppBlock> STOVE = block("stove", "stove");
+    static final DeferredBlock<AppBlock> CASINO = block("casino", "casino");
     static final DeferredItem<Item> PHONE = ITEMS.registerItem("phone", PhoneItem::new, new Item.Properties().stacksTo(1));
     static final DeferredItem<Item> KEYS = ITEMS.registerSimpleItem("keys", new Item.Properties().stacksTo(1));
 
@@ -102,5 +103,6 @@ public class MinskFlat {
         });
         if (FMLEnvironment.dist.isClient()) bus.addListener(Client::layers);
         NeoForge.EVENT_BUS.register(new Game());
+        NeoForge.EVENT_BUS.register(new City());
     }
 }
