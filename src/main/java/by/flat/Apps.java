@@ -89,6 +89,7 @@ public class Apps {
 
     static void open(ServerPlayer p, String app) {
         CompoundTag d = Game.data(p);
+        if (Law.busy(d)) { Game.say(p, "§cЗдесь телефоном пользоваться нельзя."); return; }
         String wallet = "Наличные: " + money(d) + " руб.";
         List<String> lines = new ArrayList<>(List.of(wallet));
         List<String[]> b = new ArrayList<>();
@@ -134,7 +135,7 @@ public class Apps {
                     CompoundTag c = bills.getCompound(i);
                     long sum = (long) Math.ceil(c.getDouble("sum")), left = c.getLong("day") + 3 - today;
                     total += sum;
-                    if (i < 4) lines.add(sum + " руб., " + (left >= 0 ? "осталось дней: " + left : "ПРОСРОЧЕНО"));
+                    if (i < 4) lines.add((c.contains("name") ? c.getString("name") : "ЖКХ") + ": " + sum + " руб., " + (left >= 0 ? "осталось дней: " + left : "ПРОСРОЧЕНО"));
                 }
                 lines.add("Всего к оплате: " + total);
                 if (total > 0) b = buttons("Оплатить всё", "paybills");
@@ -175,6 +176,7 @@ public class Apps {
 
     static void click(ServerPlayer p, String action) {
         CompoundTag d = Game.data(p);
+        if (Law.busy(d)) return;
         String[] a = action.split(":", 2);
         String arg = a.length > 1 ? a[1] : "";
         switch (a[0]) {

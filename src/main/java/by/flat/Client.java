@@ -39,18 +39,24 @@ public class Client {
     static void layers(RegisterGuiLayersEvent e) {
         e.registerAboveAll(ResourceLocation.fromNamespaceAndPath("minskflat", "hud"), (g, delta) -> {
             var mc = Minecraft.getInstance();
-            if (hud == null || mc.options.hideGui) return;
-            int x = 6, y = g.guiHeight() - 62;
-            g.drawString(mc.font, hud.getInt("money") + " руб. | еда " + Math.min(3, hud.getInt("meals")) + "/3", x, y, 0xFFFFFF);
-            bar(g, x, y + 12, "Жажда", hud.getInt("thirst"), 0xFF3AA0FF);
-            bar(g, x, y + 24, "Усталость", hud.getInt("fatigue"), 0xFFFF9A2E);
+            if (hud == null || mc.options.hideGui || mc.gameMode == null) return;
+            // левый верхний угол: деньги, приёмы пищи и энергия
+            g.drawString(mc.font, hud.getInt("money") + " руб. | еда " + Math.min(3, hud.getInt("meals")) + "/3", 6, 6, 0xFFFFFF);
+            int energy = 100 - hud.getInt("fatigue");
+            for (int i = 0; i < 10; i++) icon(g, "bolt", energy - i * 10, 6 + i * 8, 18);
+            // капли жажды над голодом, убывают слева направо, как еда
+            if (!mc.gameMode.canHurtPlayer()) return;
+            int right = g.guiWidth() / 2 + 91, y = g.guiHeight() - mc.gui.rightHeight;
+            for (int i = 0; i < 10; i++) icon(g, "drop", hud.getInt("thirst") - i * 10, right - i * 8 - 9, y);
+            mc.gui.rightHeight += 10;
         });
     }
 
-    static void bar(GuiGraphics g, int x, int y, String name, int value, int color) {
-        g.drawString(Minecraft.getInstance().font, name, x, y, 0xFFFFFF);
-        g.fill(x + 56, y + 1, x + 106, y + 8, 0xAA000000);
-        g.fill(x + 56, y + 1, x + 56 + value / 2, y + 8, color);
+    /** value: 8 и больше - полный значок, от 1 - половина, иначе пустой. */
+    private static void icon(GuiGraphics g, String name, int value, int x, int y) {
+        String state = value >= 8 ? "full" : value > 0 ? "half" : "empty";
+        g.blit(RenderType::guiTextured, ResourceLocation.fromNamespaceAndPath("minskflat",
+                "textures/gui/" + name + "_" + state + ".png"), x, y, 0, 0, 9, 9, 9, 9);
     }
 
     static class Menu extends Screen {

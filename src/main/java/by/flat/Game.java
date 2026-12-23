@@ -125,7 +125,7 @@ public class Game {
 
         Apps.courierTick(p);
 
-        if (!p.isCreative() && !p.isSpectator()) {
+        if (!p.isCreative() && !p.isSpectator() && !Law.busy(d)) {
             if (p.tickCount % 160 == 0) add(d, "thirst", -1);
             if (p.tickCount % 240 == 0) add(d, "fatigue", 1);
             if (d.getInt("thirst") <= 0 && p.tickCount % 80 == 0) p.hurt(p.damageSources().starve(), 1f);
@@ -171,6 +171,7 @@ public class Game {
         }
         if (day % 4 == 0) {
             CompoundTag b = new CompoundTag();
+            b.putString("name", "ЖКХ");
             b.putLong("day", day);
             b.putDouble("sum", 80 + p.getRandom().nextInt(61));
             bills.add(b);

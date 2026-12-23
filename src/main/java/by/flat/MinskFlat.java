@@ -9,6 +9,12 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -29,6 +35,11 @@ public class MinskFlat {
     static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks("minskflat");
     static final DeferredRegister.Items ITEMS = DeferredRegister.createItems("minskflat");
     static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, "minskflat");
+
+    static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, "minskflat");
+    static final DeferredHolder<EntityType<?>, EntityType<CityNpc>> NPC = ENTITIES.register("npc",
+            () -> EntityType.Builder.<CityNpc>of(CityNpc::new, MobCategory.MISC).sized(0.6f, 1.8f).noSave()
+                    .build(ResourceKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath("minskflat", "npc"))));
 
     static final DeferredBlock<AppBlock> AGENCY = block("agency", "agency");
     static final DeferredBlock<AppBlock> STOVE = block("stove", "stove");
@@ -94,6 +105,9 @@ public class MinskFlat {
         BLOCKS.register(bus);
         ITEMS.register(bus);
         TABS.register(bus);
+        ENTITIES.register(bus);
+        bus.addListener((EntityAttributeCreationEvent e) -> e.put(NPC.get(), Mob.createMobAttributes()
+                .add(Attributes.MAX_HEALTH, 20).add(Attributes.MOVEMENT_SPEED, 0.25).build()));
         bus.addListener((RegisterPayloadHandlersEvent e) -> {
             var r = e.registrar("1");
             r.playToClient(ToClient.TYPE, ToClient.CODEC, (msg, ctx) -> Client.handle(msg.tag()));
@@ -101,8 +115,12 @@ public class MinskFlat {
                 if (ctx.player() instanceof ServerPlayer sp) Apps.click(sp, msg.action());
             });
         });
-        if (FMLEnvironment.dist.isClient()) bus.addListener(Client::layers);
+        if (FMLEnvironment.dist.isClient()) {
+            bus.addListener(Client::layers);
+            bus.addListener(NpcRenderer::register);
+        }
         NeoForge.EVENT_BUS.register(new Game());
         NeoForge.EVENT_BUS.register(new City());
+        NeoForge.EVENT_BUS.register(new Law());
     }
 }
